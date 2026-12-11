@@ -1,6 +1,17 @@
 const { body } = require('express-validator');
 const { EXPENSE_CATEGORIES, SPLIT_TYPES } = require('../models/Expense');
 
+const parseJsonArray = (val) => {
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val);
+    } catch (_err) {
+      return val;
+    }
+  }
+  return val;
+};
+
 const createExpenseValidator = [
   body('groupId').notEmpty().withMessage('Group ID is required').isMongoId().withMessage('Invalid Group ID'),
   body('title')
@@ -15,6 +26,7 @@ const createExpenseValidator = [
   body('paidBy').notEmpty().withMessage('Payer is required').isMongoId().withMessage('Invalid payer ID'),
   body('splitType').isIn(SPLIT_TYPES).withMessage('Invalid split type'),
   body('participants')
+    .customSanitizer(parseJsonArray)
     .isArray({ min: 1 })
     .withMessage('At least one participant is required'),
   body('category').optional().isIn(EXPENSE_CATEGORIES).withMessage('Invalid expense category'),
@@ -26,7 +38,7 @@ const updateExpenseValidator = [
   body('totalAmountPaise').optional().isInt({ min: 1 }),
   body('paidBy').optional().isMongoId(),
   body('splitType').optional().isIn(SPLIT_TYPES),
-  body('participants').optional().isArray({ min: 1 }),
+  body('participants').optional().customSanitizer(parseJsonArray).isArray({ min: 1 }),
   body('category').optional().isIn(EXPENSE_CATEGORIES),
   body('expenseDate').optional().isISO8601(),
 ];
