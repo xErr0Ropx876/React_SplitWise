@@ -57,12 +57,20 @@ const createInvitation = async (actorId, { groupId, invitedEmail }) => {
   const qrDataUrl = await QRCode.toDataURL(inviteUrl);
 
   const inviter = await User.findById(actorId).select('name').lean();
-  await sendGroupInvitationEmail({
-    to: normalizedEmail,
-    groupName: group.name,
-    inviterName: inviter?.name || 'A friend',
-    inviteUrl,
-  });
+  let emailDelivered = false;
+  try {
+    const emailRes = await sendGroupInvitationEmail({
+      to: normalizedEmail,
+      groupName: group.name,
+      inviterName: inviter?.name || 'A friend',
+      inviteUrl,
+    });
+    emailDelivered = Boolean(emailRes?.delivered);
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[Invitation Email Error]', err.message);
+    }
+  }
 
   if (existingUser) {
     await createNotification({
@@ -94,6 +102,7 @@ const createInvitation = async (actorId, { groupId, invitedEmail }) => {
     inviteToken: rawToken,
     inviteUrl,
     qrCode: qrDataUrl,
+    emailDelivered,
   };
 };
 
