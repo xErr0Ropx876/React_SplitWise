@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: #F3F0E6;
+    color: #171717;
+  }
+
+  .dark body {
+    background-color: #1C1B19;
+    color: #E5DED1;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: "Playfair Display", Georgia, serif;
+  }
+
+  .dark h1,
+  .dark h2,
+  .dark h3,
+  .dark .font-editorial {
+    color: #F5F0E6;
+  }
+}
+
+@layer components {
+  .nb-card {
+    @apply bg-paper dark:bg-[#2C2A26] border-2 border-ink dark:border-[#777166] rounded-[4px] shadow-nb dark:shadow-[3px_3px_0px_#0D0C0B] text-ink dark:text-[#E5DED1];
+  }
+
+  .nb-card-flat {
+    @apply bg-paper dark:bg-[#2C2A26] border-2 border-ink dark:border-[#777166] rounded-[4px] text-ink dark:text-[#E5DED1];
+  }
+
+  .nb-btn {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-ink dark:border-[#A69D8E] rounded-[4px] shadow-nb dark:shadow-[3px_3px_0px_#0D0C0B] font-mono text-xs font-bold uppercase tracking-wider px-4 py-2.5 transition-all duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .nb-input {
+    @apply w-full px-3.5 py-2.5 bg-paper dark:bg-[#38352F] border-[1.5px] border-ink dark:border-[#777166] rounded-[4px] text-sm text-ink dark:text-[#F5F0E6] placeholder:text-muted dark:placeholder:text-[#A69D8E] focus:outline-none focus:ring-2 focus:ring-coral;
+  }
+
+  .nb-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 border-[1.5px] border-ink dark:border-[#777166] rounded-[3px] font-mono text-[11px] font-bold uppercase tracking-wider;
+  }
+}
+
+/* Ensure muted text stays high-contrast in dark mode */
+.dark .text-muted {
+  color: #B7AFA1 !important;
+}
+
+/* Living Debt Simplification Graph Animations */
+@keyframes nb-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nb-breathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    box-shadow: 3px 3px 0px #171717;
+  }
+  50% {
+    transform: translateY(-2px) scale(1.025);
+    box-shadow: 5px 5px 0px #171717;
+  }
+}
+
+@keyframes nb-pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.55;
+  }
+}
+
+.animate-nb-flow {
+  stroke-dasharray: 6 6;
+  animation: nb-flow 1.2s linear infinite;
+}
+
+.animate-nb-breathe {
+  animation: nb-breathe 3.4s ease-in-out infinite;
+}
+
+.animate-nb-dot {
+  animation: nb-pulse-dot 1.8s ease-in-out infinite;
+}
