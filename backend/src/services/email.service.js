@@ -1,6 +1,8 @@
 const nodemailer = require('nodemailer');
 const { ApiError } = require('../utils/apiResponse');
 
+const isBrevoConfigured = () => Boolean(process.env.BREVO_API_KEY);
+
 const isSmtpConfigured = () =>
   Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
@@ -33,6 +35,48 @@ const getFromAddress = () =>
   process.env.SMTP_FROM ||
   `SplitWise+ <${process.env.SMTP_USER || 'noreply@splitwiseplus.local'}>`;
 
+const parseSenderObject = () => {
+  const raw = getFromAddress().replace(/"/g, '').trim();
+  const match = raw.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim() || 'SplitWise+',
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: 'SplitWise+',
+    email: raw,
+  };
+};
+
+const sendViaBrevo = async ({ to, subject, html, text }) => {
+  const sender = parseSenderObject();
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'api-key': process.env.BREVO_API_KEY,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Brevo API ${response.status}: ${errBody}`);
+  }
+
+  const data = await response.json();
+  return { delivered: true, messageId: data.messageId };
+};
+
 const escapeHtml = (str = '') =>
   String(str)
     .replace(/&/g, '&amp;')
@@ -42,6 +86,10 @@ const escapeHtml = (str = '') =>
     .replace(/'/g, '&#39;');
 
 const sendEmail = async ({ to, subject, html, text }) => {
+  if (isBrevoConfigured()) {
+    return sendViaBrevo({ to, subject, html, text });
+  }
+
   const transporter = createTransporter();
   if (!transporter) {
     if (process.env.NODE_ENV !== 'test') {
@@ -168,6 +216,24 @@ const buildWelcomeEmailHtml = ({ name, frontendUrl }) => {
 };
 
 const sendVerificationEmail = async ({ to, name, otp, expiryMinutes = 10 }) => {
+  const subject = 'Verify your SplitWise+ Account';
+  const text = `Hello ${name},\n\nThank you for joining SplitWise+. Your verification code is: ${otp}\n\nThis code expires in ${expiryMinutes} minutes.\n\nSplitWise+ — Smart Expense Splitting & Group Financial Management.`;
+  const html = buildVerificationEmailHtml({ name, otp, expiryMinutes });
+
+  if (isBrevoConfigured()) {
+    try {
+      return await sendViaBrevo({ to, subject, html, text });
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[Brevo Verification Error]', err.message);
+      }
+      throw new ApiError(
+        502,
+        'Failed to send verification email. Please check your email address or try resending.'
+      );
+    }
+  }
+
   const transporter = createTransporter();
   if (!transporter) {
     throw new ApiError(
@@ -180,9 +246,9 @@ const sendVerificationEmail = async ({ to, name, otp, expiryMinutes = 10 }) => {
     const info = await transporter.sendMail({
       from: getFromAddress(),
       to,
-      subject: 'Verify your SplitWise+ Account',
-      text: `Hello ${name},\n\nThank you for joining SplitWise+. Your verification code is: ${otp}\n\nThis code expires in ${expiryMinutes} minutes.\n\nSplitWise+ — Smart Expense Splitting & Group Financial Management.`,
-      html: buildVerificationEmailHtml({ name, otp, expiryMinutes }),
+      subject,
+      text,
+      html,
     });
     return { delivered: true, messageId: info.messageId };
   } catch (err) {
@@ -197,18 +263,33 @@ const sendVerificationEmail = async ({ to, name, otp, expiryMinutes = 10 }) => {
 };
 
 const sendWelcomeEmail = async ({ to, name }) => {
+  const frontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+  const subject = 'Welcome to SplitWise+!';
+  const text = `Hello ${name},\n\nYour SplitWise+ account is verified! You can now create groups and track shared expenses at ${frontendUrl}/dashboard.\n\nSplitWise+`;
+  const html = buildWelcomeEmailHtml({ name, frontendUrl });
+
+  if (isBrevoConfigured()) {
+    try {
+      return await sendViaBrevo({ to, subject, html, text });
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[Brevo Welcome Error]', err.message);
+      }
+      return { delivered: false, reason: err.message };
+    }
+  }
+
   const transporter = createTransporter();
   if (!transporter) {
     return { delivered: false, reason: 'SMTP not configured' };
   }
-  const frontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_URL || 'http://localhost:5173';
   try {
     const info = await transporter.sendMail({
       from: getFromAddress(),
       to,
-      subject: 'Welcome to SplitWise+!',
-      text: `Hello ${name},\n\nYour SplitWise+ account is verified! You can now create groups and track shared expenses at ${frontendUrl}/dashboard.\n\nSplitWise+`,
-      html: buildWelcomeEmailHtml({ name, frontendUrl }),
+      subject,
+      text,
+      html,
     });
     return { delivered: true, messageId: info.messageId };
   } catch (err) {
@@ -298,4 +379,5 @@ module.exports = {
   sendWelcomeEmail,
   sendGroupInvitationEmail,
   isSmtpConfigured,
+  isBrevoConfigured,
 };
